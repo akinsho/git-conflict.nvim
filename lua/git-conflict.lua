@@ -472,13 +472,14 @@ end
 local throttled_watcher = utils.throttle(1000, watch_gitdir)
 
 ---Process a buffer if the changed tick has changed
----@param bufnr integer?
-local function process(bufnr, range_start, range_end)
-  bufnr = bufnr or api.nvim_get_current_buf()
+---@param winid integer
+---@param bufnr integer
+local function process(winid, bufnr)
   if visited_buffers[bufnr] and visited_buffers[bufnr].tick == vim.b[bufnr].changedtick then
     return
   end
-  parse_buffer(bufnr, range_start, range_end)
+  -- The window being redrawn can differ from the active window.
+  api.nvim_win_call(winid, function() parse_buffer(bufnr) end)
 end
 
 -----------------------------------------------------------------------------//
@@ -669,8 +670,8 @@ function M.setup(user_config)
 
   api.nvim_set_decoration_provider(NAMESPACE, {
     on_buf = function(_, bufnr, _) return utils.is_valid_buf(bufnr) end,
-    on_win = function(_, _, bufnr, _, _)
-      if visited_buffers[bufnr] then process(bufnr) end
+    on_win = function(_, winid, bufnr, _, _)
+      if visited_buffers[bufnr] then process(winid, bufnr) end
     end,
   })
 end
